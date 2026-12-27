@@ -77,6 +77,13 @@ else
     echo "[WARN] rrdcached wrapper not found, rrdcached may fail"
 fi
 
+# Start the Ingress proxy. The add-on keeps running without it.
+if ingress-proxy.sh && nginx -c /run/nginx-ingress.conf; then
+    echo "[INFO] Ingress proxy started"
+else
+    echo "[WARN] Ingress is unavailable, open the Web App on port 4859 instead"
+fi
+
 # Execute the base image's CMD, falling back to default if no arguments provided
 if [ $# -eq 0 ]; then
     echo "[INFO] No arguments provided, using default command"

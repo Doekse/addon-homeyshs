@@ -1,0 +1,62 @@
+#include <tunables/global>
+
+# Docker's default container profile (moby "docker-default"), with its blanket
+# "deny mount" replaced by the few mount rules Homey needs for Python apps.
+#
+# Supervisor renames the profile to the full add-on slug (e.g. abc123_homey-shs),
+# but only on the "profile" line, hence the globs in the peer rules below.
+profile homey-shs flags=(attach_disconnected,mediate_deleted) {
+  #include <abstractions/base>
+
+  network,
+  # Socket families docker-default blocks. Supervisor runs add-ons without
+  # seccomp, so nothing else would.
+  deny network ax25,
+  deny network ipx,
+  deny network appletalk,
+  deny network netrom,
+  deny network rose,
+  deny network econet,
+  deny network atmsvc,
+  deny network irda,
+  deny network wanpipe,
+  deny network isdn,
+  deny network caif,
+  deny network alg,
+  deny network vsock,
+  unix,
+  capability,
+  file,
+
+  # Python apps run in a chroot below /data/apps/<app>/. Homey builds it with
+  # read-only bind mounts ("mount -rB") of runtime files from this image, which
+  # is a bind followed by a read-only remount, and removes them with umount.
+  # Sources are limited to image content and the two random devices, so that
+  # /proc, /sys and /data cannot be re-exposed under another path.
+  mount options=(rw, bind) /{python,python-venvs,app,usr,lib,lib64,etc}/{,**} -> /data/apps/**,
+  mount options=(rw, bind) /dev/{random,urandom} -> /data/apps/**,
+  mount options=(ro, remount, bind) -> /data/apps/**,
+  umount /data/apps/**,
+
+  deny @{PROC}/* w,
+  deny @{PROC}/{[^1-9/],[^1-9/][^0-9/],[^1-9s/][^0-9y/][^0-9s/],[^1-9/][^0-9/][^0-9/][^0-9/]*}/** w,
+  deny @{PROC}/sys/[^k]** w,
+  deny @{PROC}/sys/kernel/{?,??,[^s][^h][^m]**} w,
+  deny @{PROC}/sysrq-trigger rwklx,
+  deny @{PROC}/kcore rwklx,
+
+  deny /sys/[^f]*/** wklx,
+  deny /sys/f[^s]*/** wklx,
+  deny /sys/fs/[^c]*/** wklx,
+  deny /sys/fs/c[^g]*/** wklx,
+  deny /sys/fs/cg[^r]*/** wklx,
+  deny /sys/firmware/** rwklx,
+  deny /sys/devices/virtual/powercap/** rwklx,
+  deny /sys/kernel/security/** rwklx,
+
+  signal (receive) peer=unconfined,
+  signal (receive) peer=runc,
+  signal (receive) peer=crun,
+  signal (send,receive) peer={homey-shs,*_homey-shs},
+  ptrace (trace,tracedby,read,readby) peer={homey-shs,*_homey-shs},
+}

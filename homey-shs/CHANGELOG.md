@@ -24,6 +24,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [13.6.1.1] - 2026-12-27
+
+This release only updates the add-on. Homey Self-Hosted Server stays on version 13.6.1.
+
+### Added
+- Homey Web App in the Home Assistant sidebar. Turn on **Show in sidebar** on the add-on page.
+
+### Changed
+- The add-on no longer needs full access to your system. It now only requests the `SYS_ADMIN` permission, which Python-based Homey apps need, and limits what it may mount with its own AppArmor profile. You can keep Protection mode turned on.
+
+### Fixed
+- Python-based Homey apps crashed on start because the add-on was not allowed to mount the files they need.
 
 ## [13.6.1] - 2026-12-19
 ### Changed
@@ -125,7 +137,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Updated Homey Self-Hosted Server base image to version 12.11.1
 - You can check out the Homey Self-Hosted Server changelog here: https://homey.app/en-us/wiki/homey-shs-changelog/
 
-## [0.0.5] - 2025-01-27
+## [0.0.5] - 2025-12-25
 
 ### Fixed
 
@@ -149,7 +161,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added rrdcached wrapper script to handle path resolution issues
 - Added entrypoint wrapper script for persistent storage configuration
 
-## [0.0.4] - 2025-01-27
+## [0.0.4] - 2025-12-17
 
 ### Added
 

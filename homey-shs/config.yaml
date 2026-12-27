@@ -1,14 +1,22 @@
 name: Homey Self-Hosted Server
 description: Run Homey Self-Hosted Server as a Home Assistant add-on
-version: "13.6.1"
+version: "13.6.1.1"
 slug: homey-shs
 arch:
   - amd64
   - aarch64
 url: https://github.com/Doekse/addon-homeyshs
 init: false
-full_access: true
+# Python apps: Homey bind-mounts the Python runtime read-only into each app's
+# sandbox. That needs SYS_ADMIN plus the mount rules in apparmor.txt.
+privileged:
+  - SYS_ADMIN
 host_network: true
+# Sidebar access. ingress_port is the proxy in rootfs/etc/nginx.
+ingress: true
+ingress_port: 4863
+panel_title: Homey
+panel_icon: mdi:home-circle
 startup: services
 boot: auto
 webui: http://[HOST]:[PORT:4859]

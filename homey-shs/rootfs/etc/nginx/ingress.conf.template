@@ -1,0 +1,51 @@
+# Proxy for Home Assistant Ingress. The Homey Web App expects to be served from
+# the root of its address, while Ingress serves it below a sub-path, so the
+# paths are rewritten here. ingress-proxy.sh completes this template.
+user www-data;
+error_log /dev/stderr warn;
+events {}
+http {
+  map $http_upgrade $conn_upgrade { default upgrade; '' close; }
+  # nginx has no way to escape "$", which can occur in minified names.
+  geo $dollar { default "$"; }
+
+  # Ingress shares its origin with Home Assistant, and apps can serve their own
+  # pages. Sandbox everything but the Web App and setup page, so that such a page
+  # cannot reach Home Assistant, however it is opened.
+  map $request_uri $csp {
+    ~^/(web|setup)([/?]|$) "";
+    default "sandbox allow-scripts allow-forms";
+  }
+
+  server {
+    # The add-on uses host networking: listen on the internal Home Assistant
+    # network only, and accept the Supervisor only.
+    listen 172.30.32.1:4863;
+    allow 172.30.32.2;
+    deny all;
+    absolute_redirect off;
+    access_log off;
+    add_header Content-Security-Policy $csp always;
+
+    location / {
+      proxy_pass http://127.0.0.1:4859;
+      proxy_http_version 1.1;
+      proxy_set_header Upgrade $http_upgrade;
+      proxy_set_header Connection $conn_upgrade;
+      proxy_set_header Host $host;
+      proxy_set_header Accept-Encoding "";
+      proxy_read_timeout 1h;
+      client_max_body_size 100m;
+      proxy_redirect / $http_x_ingress_path/;
+
+      sub_filter_once off;
+      sub_filter_types application/javascript text/javascript text/css;
+      sub_filter '="/' '="$http_x_ingress_path/';
+      sub_filter '`/web/' '`$http_x_ingress_path/web/';
+      sub_filter 'window.location.origin' '(window.location.origin+"$http_x_ingress_path")';
+      sub_filter '.path||`/socket.io`' '.path||`$http_x_ingress_path/socket.io`';
+      sub_filter 'url(/' 'url($http_x_ingress_path/';
+      __SOCKET_REWRITE__
+    }
+  }
+}

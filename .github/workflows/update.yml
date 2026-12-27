@@ -61,11 +61,13 @@ jobs:
           echo "Latest stable SHS tag: $LATEST_TAG"
           echo "latest_tag=$LATEST_TAG" >> "$GITHUB_OUTPUT"
 
-      - name: Read current add-on version
+      - name: Read current SHS version
         id: addon
         run: |
-          CURRENT_VERSION=$(yq '.version' homey-shs/config.yaml)
-          echo "Current add-on version: $CURRENT_VERSION"
+          # Read the base image tag, not config.yaml: add-on-only releases use a
+          # fourth version segment (e.g. 13.6.1.1) that must not count as outdated.
+          CURRENT_VERSION=$(yq '.build_from.amd64' homey-shs/build.yaml | sed 's/.*://')
+          echo "Current SHS version: $CURRENT_VERSION"
           echo "current_version=$CURRENT_VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Decide if bump is needed
@@ -96,6 +98,27 @@ jobs:
           echo "Would update build.yaml build_from images to ghcr.io/athombv/homey-shs:${{ steps.ghcr.outputs.latest_tag }}"
           echo "Would prepend a changelog entry for version ${{ steps.ghcr.outputs.latest_tag }}"
           echo "Would commit, tag and create a GitHub Release"
+
+      - name: Check that apparmor.txt still fits the new image
+        if: steps.decide.outputs.should_bump == 'true'
+        run: |
+          # util-linux 2.39 and later mounts through a different kernel API that
+          # homey-shs/apparmor.txt blocks, which would break Python apps. Fail
+          # instead of publishing, so the profile can be updated and tested first.
+          IMAGE="ghcr.io/athombv/homey-shs:${{ steps.ghcr.outputs.latest_tag }}"
+          VERSION=$(docker run --rm --entrypoint mount "$IMAGE" --version \
+            | grep -oE 'util-linux [0-9]+\.[0-9]+' | cut -d' ' -f2)
+          echo "util-linux in ${IMAGE}: ${VERSION}"
+
+          if [ -z "$VERSION" ]; then
+            echo "::error::could not determine the util-linux version of ${IMAGE}"
+            exit 1
+          fi
+
+          if [ "$(printf '%s\n' 2.39 "$VERSION" | sort -V | head -n1)" = "2.39" ]; then
+            echo "::error::util-linux ${VERSION} is not supported by apparmor.txt"
+            exit 1
+          fi
 
       - name: Apply changes to config.yaml and build.yaml
         if: steps.decide.outputs.should_bump == 'true' && env.DRY_RUN == 'false'
@@ -234,3 +257,14 @@ jobs:
             -F RELEASE_NOTES.txt
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Check that the Ingress proxy still fits the new image
+        if: steps.decide.outputs.should_bump == 'true'
+        run: |
+          # Last on purpose: a changed Web App must not hold back an SHS update,
+          # as the add-on then only loses the sidebar. A failed run tells us to
+          # update the proxy.
+          docker run --rm --entrypoint sh -v "$PWD/homey-shs/rootfs:/addon:ro" \
+            "ghcr.io/athombv/homey-shs:${{ steps.ghcr.outputs.latest_tag }}" \
+            /addon/usr/local/bin/ingress-proxy.sh \
+            /addon/etc/nginx/ingress.conf.template /tmp/ingress.conf

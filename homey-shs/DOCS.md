@@ -42,20 +42,19 @@ Currently, this add-on does not require any additional configuration. The add-on
 
 The add-on persists its data automatically in the `/data` directory.
 
-### Web UI Access
+### Homey Web App
 
-**Important**: Before accessing the web UI, you must first set up Homey Self-Hosted Server via the mobile app (see the [Installation](#installation) section above). After the initial setup, you need to create a local user to access the web UI. Detailed instructions for creating local users can be found in the [Homey support documentation](https://support.homey.app/hc/en-us/articles/22924537226268-Using-Local-Users-on-Homey-Pro).
-
-Once a local user has been created, access the Homey Self-Hosted Server web UI directly at `http://[HOST]:4859` where `[HOST]` is your Home Assistant host's IP address or hostname. You can also use the "Open web UI" button in the Home Assistant interface.
+First set up your Homey with the mobile app (see [Installation](#installation)) and [create a local user](https://support.homey.app/hc/en-us/articles/22924537226268-Using-Local-Users-on-Homey-Pro). Then open the Homey Web App from the sidebar, or at `http://[HOST]:4859`, and sign in with that local user.
 
 ### Technical Details
 
 - **Docker Image**: `ghcr.io/athombv/homey-shs:latest`
 - **Network Mode**: Host networking (required for device discovery)
-- **Privileged Mode**: Enabled (Homey Self-Hosted Server expects to run in Privileged mode)
+- **Permissions**: `SYS_ADMIN`, needed for Python SDK based apps. Protection mode can stay on.
 - **Data Directory**: `/data` (persisted automatically)
-- **Web UI**: Accessible at `http://[HOST]:4859` when the add-on is running
-- **Ingress**: Not supported (incompatible with host networking required for device discovery)
+- **Homey Web App**: `http://[HOST]:4859`
+- **Ingress**: Supported, for the Homey Web App in the sidebar
+
 ### Ports
 
 Homey Self-Hosted Server uses the following ports by default:
